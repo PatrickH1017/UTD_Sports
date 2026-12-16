@@ -144,11 +144,16 @@ public class StatsService implements ConsumerRebalanceListener {
             if (scoreboard.apply(event) == Scoreboard.Outcome.DUPLICATE) {
                 out.println(when + " duplicate ignored: " + event.gameId() + " #" + event.sequence());
             } else if (event.type() == PlayType.GAME_END) {
-                printFinal(event, scoreboard.game(event.gameId()));
+                printFinal(event.gameId(), scoreboard.game(event.gameId()));
             } else {
+                GameStats stats = scoreboard.game(event.gameId());
                 out.printf("%s P%d @%-4d %-13s #%-3d %-25s | %s%n",
                         when, partition.partition(), record.offset(), event.gameId(), event.sequence(),
-                        event.summary(), scoreboard.game(event.gameId()).scoreLine(event.gameId()));
+                        event.summary(), stats.scoreLine(event.gameId()));
+                // A late play can arrive after the final whistle. It changes the totals, so check them again.
+                if (stats.officialScore() != null) {
+                    printFinal(event.gameId(), stats);
+                }
             }
         }
         catchUp.finished(partition, record.offset()).ifPresent(count -> out.println(Ansi.green(
@@ -157,12 +162,12 @@ public class StatsService implements ConsumerRebalanceListener {
     }
 
     /** The proof: our independently computed score against the producer's official one. */
-    private void printFinal(PlayEvent event, GameStats stats) {
-        String verdict = stats.matches(event.officialScore())
+    private void printFinal(String gameId, GameStats stats) {
+        String verdict = stats.matches(stats.officialScore())
                 ? Ansi.green("MATCH")
                 : Ansi.red("MISMATCH");
         out.printf("FINAL %s: computed %s | official %s | events missed: %d | %s%n",
-                event.gameId(), stats.scoreLine(event.gameId()), event.officialScore(),
+                gameId, stats.scoreLine(gameId), stats.officialScore(),
                 stats.missing(), verdict);
         stats.teams().forEach((team, totals) -> out.printf("      %-7s %4d yards, %3d plays, %d turnovers%n",
                 team, totals.yards(), totals.plays(), totals.turnovers()));

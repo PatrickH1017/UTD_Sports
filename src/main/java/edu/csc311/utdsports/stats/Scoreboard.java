@@ -25,8 +25,9 @@ public final class Scoreboard {
         if (current == null || !current.runId().equals(event.runId())) {
             current = GameStats.start(event.runId());
         }
-        // Kafka may deliver a message again after a failure. Counting it twice would corrupt totals.
-        if (event.sequence() <= current.lastSequence()) {
+        // Kafka may deliver a message again after a failure, and counting it twice would corrupt totals.
+        // A play that arrives out of order is different: its number is lower, but it hasn't been counted.
+        if (current.hasCounted(event.sequence())) {
             return Outcome.DUPLICATE;
         }
         games.put(event.gameId(), current.apply(event));

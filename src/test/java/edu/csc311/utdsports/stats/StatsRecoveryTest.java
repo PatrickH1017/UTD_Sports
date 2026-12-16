@@ -18,10 +18,13 @@ import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -160,6 +163,63 @@ class StatsRecoveryTest {
 
         assertEquals(1, scoreboard.game(GAME).missing());
         assertEquals(false, scoreboard.game(GAME).matches(gameEnd.officialScore()));
+    }
+
+    @Test
+    void aTouchdownThatArrivesLateStillCounts() {
+        List<PlayEvent> arrivals = new ArrayList<>(events);
+        int at = arrivals.indexOf(touchdown());
+        Collections.swap(arrivals, at, at + 1);
+
+        Scoreboard scoreboard = new Scoreboard();
+        arrivals.forEach(scoreboard::apply);
+
+        assertEquals(uninterrupted(), scoreboard.game(GAME));
+    }
+
+    @Test
+    void aLatePlayDeliveredTwiceIsCountedOnce() {
+        Scoreboard scoreboard = new Scoreboard();
+        allExcept(touchdown()).forEach(scoreboard::apply);
+
+        assertEquals(Scoreboard.Outcome.APPLIED, scoreboard.apply(touchdown()));
+        assertEquals(Scoreboard.Outcome.DUPLICATE, scoreboard.apply(touchdown()));
+        assertEquals(uninterrupted(), scoreboard.game(GAME));
+    }
+
+    @Test
+    void aPlayThatArrivesAfterTheFinalWhistleFixesTheScore() {
+        Scoreboard scoreboard = new Scoreboard();
+        allExcept(touchdown()).forEach(scoreboard::apply);
+        assertFalse(scoreboard.game(GAME).matches(gameEnd.officialScore()));
+
+        scoreboard.apply(touchdown());
+
+        assertTrue(scoreboard.game(GAME).matches(gameEnd.officialScore()));
+    }
+
+    @Test
+    void aPlayThatIsStillMissingDuringACrashIsCountedWhenItArrives() {
+        Scoreboard before = new Scoreboard();
+        allExcept(touchdown()).stream()
+                .filter(event -> event.type() != PlayType.GAME_END)
+                .forEach(before::apply);
+        SnapshotStore store = new SnapshotStore(directory);
+        store.save(0, new Snapshot("topic-A", 39, before.games()));
+
+        Scoreboard restarted = new Scoreboard(store.load(0).orElseThrow().games());
+        restarted.apply(touchdown());
+        restarted.apply(gameEnd);
+
+        assertEquals(uninterrupted(), restarted.game(GAME));
+    }
+
+    private PlayEvent touchdown() {
+        return events.stream().filter(event -> event.type() == PlayType.TOUCHDOWN).findFirst().orElseThrow();
+    }
+
+    private List<PlayEvent> allExcept(PlayEvent late) {
+        return events.stream().filter(event -> event.sequence() != late.sequence()).toList();
     }
 
     @Test

@@ -1,8 +1,54 @@
 # UTDSports: Up To Date Sports
 
-Real-Time Event Streaming with Java and Apache Kafka, for CSC311 Advanced Programming. A simulated football
-telemetry feed: one Java producer, two independent Java consumers (live stats and big-play alerts), and a
-React dashboard served by Java.
+A live football scoreboard that still gets the score right when you crash it. Built with Java, Apache Kafka,
+PostgreSQL and React.
+
+### **[Try the live demo](https://patrickh1017.github.io/utdsports/)**
+
+No download or account needed. The demo simulates the system in your browser; this repo is the real thing,
+running on Kafka.
+
+![Three live games. The stats service is crashed and the scores freeze while plays pile up in Kafka. After a restart it catches up on every play it missed, and all three final scores are verified.](docs/demo.gif)
+
+## How it works
+
+```mermaid
+flowchart LR
+    P["Producer<br/>plays the games"] -->|every play| K[("Kafka<br/>3 brokers")]
+    K --> S["Stats service<br/>keeps the score"]
+    K --> A["Alert service<br/>spots big plays"]
+    S -->|scores, through Kafka| D["Dashboard<br/>React"]
+    A -->|alerts, through Kafka| D
+```
+
+Every play is a numbered message. The stats service only knows the score because it added up the plays itself,
+so at the end of each game it checks its answer against the official final score.
+
+## What happens when things go wrong
+
+| Problem | What UTDSports does |
+|---|---|
+| The stats service crashes in the middle of a game | It saves its totals and its place in Kafka together, in one atomic write. On restart it picks up at exactly the next play. |
+| It crashes halfway through saving | The last complete save is still there, and the plays after it are read again. |
+| Kafka delivers the same play twice | The play's number has already been counted, so it is ignored. |
+| Plays arrive out of order | A late play is counted when it shows up, even after the final whistle. |
+| A play never arrives | The game is marked as a mismatch instead of being shown as verified. |
+| A Kafka broker goes down | Every play is stored on all three brokers, so the games keep going on the other two. |
+| One service dies | The other is unaffected. Alerts keep firing while the stats service is down. |
+
+Most of these have a test that causes the problem on purpose, such as
+[StatsRecoveryTest](src/test/java/edu/csc311/utdsports/stats/StatsRecoveryTest.java). The tests don't need Kafka
+or Docker running.
+
+## Who built what
+
+This was a team project for CSC 311, Advanced Programming.
+
+- **[Patrick Hickey](https://github.com/PatrickH1017):** the Kafka streaming and the crash recovery
+- **Michael Hickey:** accounts and the database
+- **Phillip Dhanpaul III:** the frontend
+
+# Running it
 
 There are two ways to start it:
 
@@ -37,7 +83,7 @@ Open Docker Desktop once and wait until it says it is running.
 
 ## Download and run
 
-1. From [Releases](https://github.com/PatrickH1017/CSC311_ExtraCredit/releases), download
+1. From [Releases](https://github.com/PatrickH1017/UTD_Sports/releases), download
    `UTDSports-ready-to-run.zip`. Do not pick "Source code", which has no built program in it.
 2. Extract the whole zip (on Windows: right-click it, then **Extract All**). It does not run from inside the zip.
 3. Start Docker Desktop and wait until it says it is running.

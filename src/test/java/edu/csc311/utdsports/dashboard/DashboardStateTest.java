@@ -57,6 +57,14 @@ class DashboardStateTest {
     }
 
     @Test
+    void aLatePlayDoesNotMoveTheGameBackwards() {
+        play("r", 5);
+        play("r", 4);
+
+        assertEquals(5, state.view().games().get(0).feedSequence());
+    }
+
+    @Test
     void badMessagesAreIgnored() {
         state.accept(KafkaSettings.TOPIC, 0, 0, "not json");
         state.accept(KafkaSettings.TOPIC, 0, 1, "42");

@@ -55,7 +55,14 @@ final class DashboardState {
 
         switch (topic) {
             case KafkaSettings.TOPIC -> {
-                feeds.put(gameId, new Feed(message.path("runId").asText(), message.path("sequence").asInt()));
+                String runId = message.path("runId").asText();
+                int sequence = message.path("sequence").asInt();
+                // A play can arrive out of order, and a late one must not move the game backwards.
+                Feed previous = feeds.get(gameId);
+                if (previous != null && previous.runId().equals(runId)) {
+                    sequence = Math.max(sequence, previous.sequence());
+                }
+                feeds.put(gameId, new Feed(runId, sequence));
                 plays.addFirst(message.put("partition", partition).put("offset", offset));
                 if (plays.size() > RECENT_PLAYS) {
                     plays.removeLast();
