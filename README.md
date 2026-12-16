@@ -24,6 +24,11 @@ flowchart LR
 Every play is a numbered message. The stats service only knows the score because it added up the plays itself,
 so at the end of each game it checks its answer against the official final score.
 
+The games are usually made up, but it can also replay a real one. Fed the plays from Super Bowl LI, it comes out
+with the real score, yards and turnovers: Patriots 34, Falcons 28
+([the test](src/test/java/edu/csc311/utdsports/stats/SuperBowlReplayTest.java)). You can
+[crash it at 28–3 in the demo](https://patrickh1017.github.io/utdsports/#super-bowl).
+
 ## What happens when things go wrong
 
 | Problem | What UTDSports does |
@@ -47,6 +52,10 @@ This was a team project for CSC 311, Advanced Programming.
 - **[Patrick Hickey](https://github.com/PatrickH1017):** the Kafka streaming and the crash recovery
 - **Michael Hickey:** accounts and the database
 - **Phillip Dhanpaul III:** the frontend
+
+The Super Bowl plays come from [nflverse](https://github.com/nflverse/nflverse-data)
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), cut down to the runs, passes and scores, with
+shortened descriptions.
 
 # Running it
 
@@ -173,6 +182,12 @@ Open a separate terminal for each of these:
 
 ```powershell
 .\run.cmd producer --delay-ms 700
+```
+
+To replay Super Bowl LI instead of the made-up games:
+
+```powershell
+.\run.cmd producer --replay super-bowl-51
 ```
 
 On a Mac, use `sh run.sh` in place of `.\run.cmd`, for example `sh run.sh dashboard`.

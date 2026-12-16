@@ -16,12 +16,13 @@ public final class AlertRules {
         // A switch over an enum with no default: the compiler complains if a new play type is forgotten.
         return switch (event.type()) {
             case TOUCHDOWN -> Optional.of("TOUCHDOWN %s (%d yards)".formatted(event.team(), event.yards()));
+            case RETURN_TOUCHDOWN -> Optional.of("TOUCHDOWN %s (scored on defense)".formatted(event.team()));
             case INTERCEPTION -> Optional.of("INTERCEPTION thrown by " + event.team());
             case FUMBLE -> Optional.of("FUMBLE lost by " + event.team());
             case RUN, PASS -> event.yards() >= BIG_GAIN_YARDS
                     ? Optional.of("BIG %s %s +%d yards".formatted(event.type(), event.team(), event.yards()))
                     : Optional.empty();
-            case INCOMPLETE, FIELD_GOAL, GAME_END -> Optional.empty();
+            case INCOMPLETE, FIELD_GOAL, EXTRA_POINT, TWO_POINT, GAME_END -> Optional.empty();
         };
     }
 }

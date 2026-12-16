@@ -16,6 +16,9 @@ const PLAY_TAGS = {
   FIELD_GOAL: ['fg', 'FIELD GOAL'],
   INTERCEPTION: ['turnover', 'INT'],
   FUMBLE: ['turnover', 'FUMBLE'],
+  RETURN_TOUCHDOWN: ['td', 'TD'],
+  EXTRA_POINT: ['fg', 'EXTRA PT'],
+  TWO_POINT: ['fg', '2 POINTS'],
   GAME_END: ['', 'FINAL'],
 }
 
@@ -29,6 +32,10 @@ function gain(yards) {
 }
 
 function describe(play) {
+  // A replayed real game says who did what.
+  if (play.description) {
+    return play.description
+  }
   switch (play.type) {
     case 'RUN':
       return `Run for ${gain(play.yards)}`
@@ -93,7 +100,13 @@ export function PlayByPlay({ plays }) {
             <span className={`tag ${style}`}>{tag}</span>
             <div className="what">
               <strong>{describe(play)}</strong>
-              {play.points > 0 && <small>+{play.points} points</small>}
+              {(play.clock || play.points > 0) && (
+                <small>
+                  {[play.clock, play.points > 0 && `+${play.points} ${play.points === 1 ? 'point' : 'points'}`]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </small>
+              )}
             </div>
             <span className="origin">
               partition {play.partition} · offset {play.offset}

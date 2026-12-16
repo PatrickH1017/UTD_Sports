@@ -19,6 +19,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * Application 1: streams the live play-by-play feed.
  * Options: --plays 60  --delay-ms 700  --seed 311
+ * To stream a real game instead of made-up ones: --replay super-bowl-51
  */
 public final class PlayByPlayProducer {
 
@@ -29,10 +30,14 @@ public final class PlayByPlayProducer {
         int plays = option(args, "--plays", 60);
         int delayMs = option(args, "--delay-ms", 700);
         int seed = option(args, "--seed", 311);
+        String replay = option(args, "--replay", null);
 
-        Topics.ensureTopics();
         String runId = UUID.randomUUID().toString().substring(0, 8);
-        List<PlayEvent> events = GameSimulator.simulate(runId, GameSimulator.GAMES, plays, seed);
+        // Loaded before connecting to Kafka, so a mistyped name fails straight away.
+        List<PlayEvent> events = replay == null
+                ? GameSimulator.simulate(runId, GameSimulator.GAMES, plays, seed)
+                : GameReplay.load(runId, replay);
+        Topics.ensureTopics();
 
         System.out.println("Streaming " + events.size() + " events (run " + runId + ")");
         // try-with-resources closes the producer, which also sends anything still buffered.
@@ -90,9 +95,14 @@ public final class PlayByPlayProducer {
     }
 
     private static int option(String[] args, String name, int fallback) {
+        String value = option(args, name, null);
+        return value == null ? fallback : Integer.parseInt(value);
+    }
+
+    private static String option(String[] args, String name, String fallback) {
         for (int i = 0; i < args.length - 1; i++) {
             if (args[i].equals(name)) {
-                return Integer.parseInt(args[i + 1]);
+                return args[i + 1];
             }
         }
         return fallback;

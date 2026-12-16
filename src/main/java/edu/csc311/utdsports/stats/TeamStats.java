@@ -13,7 +13,7 @@ public record TeamStats(int points, int yards, int plays, int turnovers) {
         return new TeamStats(
                 points + event.points(),
                 yards + event.yards(),
-                plays + 1,
+                plays + (event.type().isOffensivePlay() ? 1 : 0),
                 turnovers + (turnover ? 1 : 0));
     }
 }
