@@ -65,6 +65,18 @@ class DashboardStateTest {
     }
 
     @Test
+    void aLeftoverPlayFromAnOldGameDoesNotTakeOverTheDashboard() {
+        play("old", 1);
+        play("new", 1);
+        stats("new");
+
+        play("old", 2);
+
+        assertNotNull(state.view().games().get(0).stats());
+        assertEquals(1, state.view().games().get(0).feedSequence());
+    }
+
+    @Test
     void badMessagesAreIgnored() {
         state.accept(KafkaSettings.TOPIC, 0, 0, "not json");
         state.accept(KafkaSettings.TOPIC, 0, 1, "42");

@@ -9,9 +9,11 @@ import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 /**
@@ -37,6 +39,8 @@ final class DashboardState {
     }
 
     private final Map<String, Feed> feeds = new TreeMap<>();
+    /** Game id and run id of games that are over, so a leftover play cannot bring one back on screen. */
+    private final Set<String> earlierRuns = new HashSet<>();
     private final Map<String, JsonNode> updates = new TreeMap<>();
     private final Deque<JsonNode> plays = new ArrayDeque<>();
     private final Map<String, JsonNode> alerts = new LinkedHashMap<>();
@@ -57,10 +61,15 @@ final class DashboardState {
             case KafkaSettings.TOPIC -> {
                 String runId = message.path("runId").asText();
                 int sequence = message.path("sequence").asInt();
-                // A play can arrive out of order, and a late one must not move the game backwards.
                 Feed previous = feeds.get(gameId);
+                if (earlierRuns.contains(gameId + "|" + runId)) {
+                    return;
+                }
                 if (previous != null && previous.runId().equals(runId)) {
+                    // A play can arrive out of order, and a late one must not move the game backwards.
                     sequence = Math.max(sequence, previous.sequence());
+                } else if (previous != null) {
+                    earlierRuns.add(gameId + "|" + previous.runId());
                 }
                 feeds.put(gameId, new Feed(runId, sequence));
                 plays.addFirst(message.put("partition", partition).put("offset", offset));

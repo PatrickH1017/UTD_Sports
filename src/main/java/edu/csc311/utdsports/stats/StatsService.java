@@ -141,8 +141,11 @@ public class StatsService implements ConsumerRebalanceListener {
                             (System.currentTimeMillis() - event.createdAtMillis()) / 1000))
                     : "[live]             ";
 
-            if (scoreboard.apply(event) == Scoreboard.Outcome.DUPLICATE) {
+            Scoreboard.Outcome outcome = scoreboard.apply(event);
+            if (outcome == Scoreboard.Outcome.DUPLICATE) {
                 out.println(when + " duplicate ignored: " + event.gameId() + " #" + event.sequence());
+            } else if (outcome == Scoreboard.Outcome.OLD_GAME) {
+                out.println(when + " play from an old game ignored: " + event.gameId() + " #" + event.sequence());
             } else if (event.type() == PlayType.GAME_END) {
                 printFinal(event.gameId(), scoreboard.game(event.gameId()));
             } else {

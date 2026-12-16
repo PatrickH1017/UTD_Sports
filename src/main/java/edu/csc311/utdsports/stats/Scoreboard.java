@@ -8,7 +8,7 @@ import java.util.TreeMap;
 /** The games found in ONE partition. Pure logic with no Kafka calls, so it is easy to test. */
 public final class Scoreboard {
 
-    public enum Outcome { APPLIED, DUPLICATE }
+    public enum Outcome { APPLIED, DUPLICATE, OLD_GAME }
 
     private final Map<String, GameStats> games;
 
@@ -22,8 +22,13 @@ public final class Scoreboard {
 
     public Outcome apply(PlayEvent event) {
         GameStats current = games.get(event.gameId());
-        if (current == null || !current.runId().equals(event.runId())) {
+        if (current == null) {
             current = GameStats.start(event.runId());
+        } else if (current.earlierRuns().contains(event.runId())) {
+            // A leftover play from a game that is already over. It must not replace the current score.
+            return Outcome.OLD_GAME;
+        } else if (!current.runId().equals(event.runId())) {
+            current = current.startOver(event.runId());
         }
         // Kafka may deliver a message again after a failure, and counting it twice would corrupt totals.
         // A play that arrives out of order is different: its number is lower, but it hasn't been counted.

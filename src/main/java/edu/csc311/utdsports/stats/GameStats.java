@@ -3,7 +3,9 @@ package edu.csc311.utdsports.stats;
 import edu.csc311.utdsports.common.PlayEvent;
 import edu.csc311.utdsports.common.PlayType;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.SortedSet;
 import java.util.TreeMap;
@@ -17,16 +19,25 @@ import java.util.TreeSet;
  * @param waitingFor    event numbers below lastSequence that have not arrived: plays that are late or lost
  * @param teams         totals per team
  * @param officialScore the producer's final score; null until the game has ended
+ * @param earlierRuns   runs these two teams have played before this one, so their leftover plays can be ignored
  */
 public record GameStats(String runId, int lastSequence, SortedSet<Integer> waitingFor, Map<String, TeamStats> teams,
-                        Map<String, Integer> officialScore) {
+                        Map<String, Integer> officialScore, List<String> earlierRuns) {
 
     public GameStats {
         waitingFor = Collections.unmodifiableSortedSet(waitingFor == null ? new TreeSet<>() : new TreeSet<>(waitingFor));
+        earlierRuns = earlierRuns == null ? List.of() : List.copyOf(earlierRuns);
     }
 
     static GameStats start(String runId) {
-        return new GameStats(runId, 0, null, Map.of(), null);
+        return new GameStats(runId, 0, null, Map.of(), null, null);
+    }
+
+    /** A fresh scoreboard for a new game between the same teams. It remembers that this run is over. */
+    GameStats startOver(String newRunId) {
+        List<String> earlier = new ArrayList<>(earlierRuns);
+        earlier.add(runId);
+        return new GameStats(newRunId, 0, null, Map.of(), null, earlier);
     }
 
     /** Whether this event is already in the totals. A late play is not, even though later plays are. */
@@ -46,7 +57,7 @@ public record GameStats(String runId, int lastSequence, SortedSet<Integer> waiti
         }
         Map<String, Integer> official =
                 event.type() == PlayType.GAME_END ? event.officialScore() : officialScore;
-        return new GameStats(runId, Math.max(lastSequence, event.sequence()), waiting, updated, official);
+        return new GameStats(runId, Math.max(lastSequence, event.sequence()), waiting, updated, official, earlierRuns);
     }
 
     /** How many events we know exist but have not received. Should be 0 by the end of a game. */

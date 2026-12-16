@@ -233,6 +233,36 @@ class StatsRecoveryTest {
         assertEquals(1, scoreboard.game(GAME).lastSequence());
     }
 
+    @Test
+    void aLeftoverPlayFromAnOldGameDoesNotWipeOutTheScore() {
+        Scoreboard scoreboard = rematchInProgress();
+        GameStats before = scoreboard.game(GAME);
+
+        scoreboard.apply(events.get(1));
+
+        assertEquals(before, scoreboard.game(GAME));
+    }
+
+    @Test
+    void aLeftoverPlayFromAnOldGameIsStillIgnoredAfterARestart() {
+        Scoreboard scoreboard = rematchInProgress();
+        SnapshotStore store = new SnapshotStore(directory);
+        store.save(0, new Snapshot("topic-A", 21, scoreboard.games()));
+
+        Scoreboard restarted = new Scoreboard(store.load(0).orElseThrow().games());
+        restarted.apply(events.get(1));
+
+        assertEquals(scoreboard.game(GAME), restarted.game(GAME));
+    }
+
+    /** One play of the usual game, then the same two teams start a new game and get 20 plays in. */
+    private Scoreboard rematchInProgress() {
+        Scoreboard scoreboard = new Scoreboard();
+        scoreboard.apply(events.get(0));
+        GameSimulator.simulate("run2", List.of(GAME), 40, 312).subList(0, 20).forEach(scoreboard::apply);
+        return scoreboard;
+    }
+
     private GameStats uninterrupted() {
         Scoreboard scoreboard = new Scoreboard();
         events.forEach(scoreboard::apply);
